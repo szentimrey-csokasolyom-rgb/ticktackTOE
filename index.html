@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TicTacToe // Online 1v1</title>
+    
+    <!-- Prémium minimalista betűtípusok -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-dark: #0b0c10;
+            --surface-card: #14161d;
+            --border-subtle: #222530;
+            --border-active: #3f4457;
+            --text-main: #f3f4f6;
+            --text-muted: #6b7280;
+            
+            --neon-x: #ff3366;
+            --neon-o: #00e5ff;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .game-container {
+            width: 100%;
+            max-width: 400px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* Kapcsolati és beállítási panelek */
+        .card {
+            background: var(--surface-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 20px;
+            padding: 24px;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .card-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        .version-tag {
+            font-size: 10px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            border: 1px solid var(--border-subtle);
+            padding: 4px 8px;
+            border-radius: 6px;
+        }
+
+        .button-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .input-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 6px;
+        }
+
+        input {
+            flex: 1;
+            background: #000000;
+            border: 1px solid var(--border-subtle);
+            border-radius: 12px;
+            padding: 14px;
+            color: var(--text-main);
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 18px;
+            text-align: center;
+            letter-spacing: 4px;
+            transition: border-color 0.2s;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: var(--border-active);
+        }
+
+        button {
+            font-weight: 600;
+            font-size: 14px;
+            padding: 14px 20px;
+            border: 1px solid transparent;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .btn-fill {
+            background: var(--text-main);
+            color: var(--bg-dark);
+        }
+
+        .btn-fill:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 15px rgba(255, 255, 255, 0.1);
+        }
+
+        .btn-outline {
+            background: rgba(255, 255, 255, 0.02);
+            border-color: var(--border-subtle);
+            color: var(--text-main);
+        }
+
+        .btn-outline:hover {
+            background: rgba(255, 255, 255, 0.06);
+            border-color: var(--border-active);
+        }
+
+        .room-info-box {
+            background: #000000;
+            border: 1px solid var(--border-subtle);
+            border-radius: 14px;
+            padding: 16px;
+            text-align: center;
+            cursor: pointer;
+        }
+
+        .room-code-num {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 38px;
+            font-weight: 700;
+            letter-spacing: 6px;
+            color: var(--neon-o);
+            margin-top: 4px;
+        }
+
+        /* Státusz sáv és játékos infók */
+        .status-bar {
+            text-align: center;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-muted);
+            min-height: 20px;
+        }
+
+        .status-bar.highlight {
+            color: var(--text-main);
+        }
+
+        /* Játéktábla */
+        .board-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            opacity: 0.2;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .board-grid.ready {
+            opacity: 1;
+        }
+
+        .board-grid.my-turn {
+            pointer-events: auto;
+        }
+
+        .cell {
+            aspect-ratio: 1;
+            background: var(--surface-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .board-grid.my-turn .cell:hover:not(.filled) {
+            border-color: var(--border-active);
+            background: rgba(255, 255, 255, 0.01);
+            transform: scale(1.02);
+        }
+
+        /* Grafikus X és O szimbólumok szöveg helyett */
+        .cell .symbol {
+            width: 45%;
+            height: 45%;
+            position: relative;
+            opacity: 0;
+            transform: scale(0.5);
+            transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .cell.x .symbol-x, .cell.o .symbol-o {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        /* X alakzat rajzolása CSS-sel */
+        .symbol-x::before, .symbol-x::after {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 6px;
+            background-color: var(--neon-x);
+            top: 50%;
+            left: 0;
+            margin-top: -3px;
+            border-radius: 4px;
+            box-shadow: 0 0 15px rgba(255, 51, 102, 0.5);
+        }
+        .symbol-x::before { transform: rotate(45deg); }
+        .symbol-x::after { transform: rotate(-45deg); }
+
+        /* O alakzat rajzolása CSS-sel */
+        .symbol-o {
+            border: 6px solid var(--neon-o);
+            border-radius: 50%;
+            box-shadow: 0 0 15px rgba(0, 229, 255, 0.5);
+        }
+
+        .btn-restart {
+            width: 100%;
+            background: var(--surface-card);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-main);
+            display: none;
+        }
+        .btn-restart:hover {
+            border-color: var(--border-active);
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    
+    <!-- CSATLAKOZÁSI PANEL -->
+    <div class="card" id="setup-card">
+        <div class="card-header">
+            <div class="card-title">Multiplayer</div>
+            <div class="version-tag">Online P2P</div>
+        </div>
+        
+        <!-- FŐMENÜ -->
+        <div class="button-stack" id="menu-view">
+            <button class="btn-fill" onclick="createNewRoom()">Új szoba indítása</button>
+            <div style="text-align: center; font-size: 11px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; margin: 4px 0;">vagy</div>
+            <div class="button-stack">
+                <div style="font-size: 12px; color: var(--text-muted);">Csatlakozás meglévőhöz:</div>
+                <div class="input-row">
+                    <input type="text" id="room-input" maxlength="6" placeholder="000000">
+                    <button class="btn-outline" onclick="joinExistingRoom()">Belépés</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- LOBBY (VÁRAKOZÓ) -->
+        <div class="button-stack" id="lobby-view" style="display: none;">
+            <div class="room-info-box" onclick="copyRoomCode()">
+                <div style="font-size: 11px; color: var(--text-muted);" id="copy-status">Kattints a kód másolásához:</div>
+                <div class="room-code-num" id="room-code-display">000000</div>
+            </div>
+            <div style="text-align: center; font-size: 13px; color: var(--text-muted); line-height: 1.4;">
+                Küldd el ezt a számot az ellenfelednek. A játék automatikusan elindul, amint belép.
+            </div>
+        </div>
+    </div>
+
+    <!-- STÁTUSZ JELZŐ -->
+    <div class="status-bar highlight" id="status-message">Hálózat kész. Válassz egy opciót!</div>
+
+    <!-- JÁTÉKTÁBLA -->
+    <div class="board-grid" id="board">
+        <div class="cell" data-index="0"><div class="symbol"></div></div>
+        <div class="cell" data-index="1"><div class="symbol"></div></div>
+        <div class="cell" data-index="2"><div class="symbol"></div></div>
+        <div class="cell" data-index="3"><div class="symbol"></div></div>
+        <div class="cell" data-index="4"><div class="symbol"></div></div>
+        <div class="cell" data-index="5"><div class="symbol"></div></div>
+        <div class="cell" data-index="6"><div class="symbol"></div></div>
+        <div class="cell" data-index="7"><div class="symbol"></div></div>
+        <div class="cell" data-index="8"><div class="symbol"></div></div>
+    </div>
+
+    <button class="btn-restart" id="restart-btn" onclick="triggerRematch()">Új mérkőzés indítása</button>
+</div>
+
+<script>
+    // Globális, szuperbiztos HTTPS alapú pub-sub közvetítő hálózat (ntfy.sh, CORS engedélyezett, tűzfal-biztos)
+    let roomCode = "";
+    let myRole = ""; // "X" vagy "O"
+    let sseConnection = null;
+    let uniquePlayerId = Math.random().toString(36).substring(2, 9);
+
+    let game = {
+        board: ["", "", "", "", "", "", "", "", ""],
+        turn: "X",
+        active: false
+    };
+
+    const winPatterns = [[0,1,2], [3,4,5], [6,7,8], [0,3,6], [1,4,7], [2,5,8], [0,4,8], [2,4,6]];
+    
+    const statusMessage = document.getElementById('status-message');
+    const boardGrid = document.getElementById('board');
+    const restartBtn = document.getElementById('restart-btn');
+
+    // 1. ÚJ SZOBA GENERÁLÁSA (Host - X)
+    function createNewRoom() {
+        roomCode = Math.floor(100000 + Math.random() * 900000).toString();
+        myRole = "X";
+        
+        initNetworkConnection();
+
+        document.getElementById('menu-view').style.display = 'none';
+        document.getElementById('lobby-view').style.display = 'block';
+        document.getElementById('room-code-display').innerText = roomCode;
+        statusMessage.innerText = "Várakozás az ellenfélre...";
+    }
+
+    // 2. CSATLAKOZÁS (Vendég - O)
+    function joinExistingRoom() {
+        const inputCode = document.getElementById('room-input').value.trim();
+        if (inputCode.length !== 6) {
+            alert("Kérlek egy 6 jegyű számot adj meg!");
+            return;
+        }
+
+        roomCode = inputCode;
+        myRole = "O";
+
+        initNetworkConnection();
+        
+        // Csatlakozás után azonnal küldünk egy jelzést a Hostnak, hogy itt vagyunk
+        broadcastMessage({ type: 'PLAYER_JOINED' });
+        
+        statusMessage.innerText = "Kapcsolódás a szobához...";
+    }
+
+    // 3. GOLYÓÁLLÓ HÁLÓZATI ADATCSATORNA (HTTPS + SSE)
+    function initNetworkConnection() {
+        // EventSource-t indítunk, ami egy folyamatos, biztonságos adatfolyam port korlátozások nélkül
+        sseConnection = new EventSource(`https://ntfy.sh/ttt_2026_room_${roomCode}/sse`);
+
+        sseConnection.onmessage = (event) => {
+            const ntfyData = JSON.parse(event.data);
+            
+            // Csak a valódi üzeneteket figyeljük, és kiszűrjük azokat, amiket mi magunk küldtünk vissza
+            if (ntfyData.event === 'message') {
+                const payload = JSON.parse(ntfyData.message);
+                if (payload.senderId !== uniquePlayerId) {
+                    handleNetworkEvent(payload);
+                }
+            }
+        };
+    }
+
+    // Üzenetküldés HTTP POST-on keresztül (Átüt minden hálózati tiltást és tűzfalat)
+    function broadcastMessage(dataObj) {
+        dataObj.senderId = uniquePlayerId;
+        fetch(`https://ntfy.sh/ttt_2026_room_${roomCode}`, {
+            method: 'POST',
+            body: JSON.stringify(dataObj)
+        });
+    }
+
+    // Hálózati események lekezelése
+    function handleNetworkEvent(data) {
+        if (data.type === 'PLAYER_JOINED' && myRole === 'X') {
+            // Ha mi vagyunk a host, és jött az ellenfél, elindítjuk a játékot és szinkronizálunk
+            game.active = true;
+            document.getElementById('setup-card').style.display = 'none';
+            boardGrid.classList.add('ready');
+            
+            broadcastMessage({ type: 'SYNC_STATE', board: game.board, turn: game.turn, active: game.active });
+            updateTurnIndicators();
+        } 
+        else if (data.type === 'SYNC_STATE') {
+            // Állapot szinkronizálása mindkét oldalon
+            game.board = data.board;
+            game.turn = data.turn;
+            game.active = data.active;
+
+            document.getElementById('setup-card').style.display = 'none';
+            boardGrid.classList.add('ready');
+            
+            renderVisualBoard();
+            evaluateMatchRules();
+        }
+        else if (data.type === 'REMATCH_REQ') {
+            resetLocalMatchState();
+        }
+    }
+
+    // 4. TISZTA JÁTÉKLOGIKA EVENT DELEGATION-NEL (Nincs duplázódás, nincs lefagyás)
+    boardGrid.addEventListener('click', (e) => {
+        const clickedCell = e.target.closest('.cell');
+        if (!clickedCell || !game.active || game.turn !== myRole) return;
+
+        const index = parseInt(clickedCell.getAttribute('data-index'));
+        if (game.board[index] !== "") return;
+
+        // Lépés rögzítése helyben
+        game.board[index] = myRole;
+        game.turn = myRole === "X" ? "O" : "X";
+
+        renderVisualBoard();
+        
+        // Lépés küldése az ellenfélnek
+        broadcastMessage({ type: 'SYNC_STATE', board: game.board, turn: game.turn, active: game.active });
+        
+        evaluateMatchRules();
+    });
+
+    function renderVisualBoard() {
+        const cells = document.querySelectorAll('.cell');
+        game.board.forEach((value, idx) => {
+            const cell = cells[idx];
+            const symbol = cell.querySelector('.symbol');
+            
+            if (value !== "") {
+                cell.className = `cell filled ${value.toLowerCase()}`;
+                symbol.className = `symbol symbol-${value.toLowerCase()}`;
+            } else {
+                cell.className = 'cell';
+                symbol.className = 'symbol';
+            }
+        });
+    }
+
+    function updateTurnIndicators() {
+        if (!game.active) return;
+
+        if (game.turn === myRole) {
+            statusMessage.innerText = `Te következel! (${myRole})`;
+            boardGrid.classList.add('my-turn');
+        } else {
+            statusMessage.innerText = `Ellenfeled lép... (${game.turn})`;
+            boardDisplay = boardGrid.classList.remove('my-turn');
+        }
+    }
+
+    function evaluateMatchRules() {
+        let isWon = false;
+        let matchWinner = "";
+
+        for (let pattern of winPatterns) {
+            const [a, b, c] = pattern;
+            if (game.board[a] && game.board[a] === game.board[b] && game.board[a] === game.board[c]) {
+                isWon = true;
+                matchWinner = game.board[a];
+                break;
+            }
+        }
+
+        if (isWon) {
+            game.active = false;
+            boardGrid.classList.remove('my-turn');
+            statusMessage.innerText = matchWinner === myRole ? "Megnyerted a játékot! 🏆" : "Az ellenfeled nyert. 🏁";
+            restartBtn.style.display = 'block';
+            return;
+        }
+
+        if (!game.board.includes("")) {
+            game.active = false;
+            boardGrid.classList.remove('my-turn');
+            statusMessage.innerText = "Döntetlen mérkőzés! 🤝";
+            restartBtn.style.display = 'block';
+            return;
+        }
+
+        updateTurnIndicators();
+    }
+
+    function triggerRematch() {
+        broadcastMessage({ type: 'REMATCH_REQ' });
+        resetLocalMatchState();
+    }
+
+    function resetLocalMatchState() {
+        game.board = Array(9).fill("");
+        game.turn = "X";
+        game.active = true;
+        restartBtn.style.display = 'none';
+        renderVisualBoard();
+        updateTurnIndicators();
+    }
+
+    function copyRoomCode() {
+        navigator.clipboard.writeText(roomCode);
+        const label = document.getElementById('copy-status');
+        label.innerText = "Kód a vágólapra másolva! ✓";
+        label.style.color = "var(--neon-o)";
+        setTimeout(() => {
+            label.innerText = "Kattints a kód másolásához:";
+            label.style.color = "var(--text-muted)";
+        }, 2000);
+    }
+</script>
+</body>
+</html>
